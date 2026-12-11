@@ -266,6 +266,19 @@ driver = FunctionDriver(lambda t: {"speed": 2.0 * t, "torque": 1.0})
 The function returns either a mapping by variable name, as above, or a
 sequence in the observed-variable order.
 
+An observed variable named `time`, or with a dotted name ending in `.time`
+such as `motor_fmu.time`, is the simulation time. The run fills it in for
+every sample and does not ask the driver for it, so it works with every
+backend. It can be an axis of a domain and an axis of the domains &
+trajectory plot of the live view, where it is put on x by default:
+
+```xml
+<uq:ObservedVariables>
+  <uq:ObservedVariable name="motor_fmu.to_rpm.y" unit="rev/min"/>
+  <uq:ObservedVariable name="motor_fmu.time" unit="s"/>
+</uq:ObservedVariables>
+```
+
 ### Sinks
 
 A sink observes the run sample by sample. Register any number of them
