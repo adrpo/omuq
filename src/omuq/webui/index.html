@@ -307,8 +307,12 @@ function initGeo2d() {
   const ctl = document.getElementById("geoCtl");
   const opts = i => INIT.names.map((n, k) =>
     `<option value="${n}"${k === i ? " selected" : ""}>${n}</option>`).join("");
-  ctl.innerHTML = `x <select id="axx">${opts(0)}</select> ·
-                   y <select id="axy">${opts(Math.min(1, INIT.names.length - 1))}</select>`;
+  // an observed simulation time ("time" or "<element>.time") goes on x
+  const it = INIT.names.findIndex(n => n === "time" || n.endsWith(".time"));
+  const ix = it < 0 ? 0 : it;
+  const iy = it < 0 ? Math.min(1, INIT.names.length - 1) : (it === 0 ? INIT.names.length - 1 : 0);
+  ctl.innerHTML = `x <select id="axx">${opts(ix)}</select> ·
+                   y <select id="axy">${opts(iy)}</select>`;
   ctl.querySelectorAll("select").forEach(s => s.addEventListener("change", rebuildGeo2d));
   rebuildGeo2d();
   bindClick("geo", geoClickHandler);

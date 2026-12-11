@@ -144,6 +144,73 @@ def test_duplicate_observed_name_raises():
         Simulation.for_activity(act, FakeDriver())
 
 
+@pytest.mark.parametrize("time_name", ["time", "fmu.time"])
+def test_time_name_is_filled_in_not_read(time_name):
+    # the simulator has no variable for the simulation time: the driver is
+    # only asked for the other names, declaration order is kept
+    drv = FakeDriver()
+    sink = MemorySink()
+    sim = Simulation(drv, ["a", time_name, "b"], stop=1.0, step=0.5)
+    sim.subscribe(sink)
+    result = sim.run()
+    assert drv.calls[0] == ("initialize", 0.0, 1.0, 0.5, ("a", "b"))
+    assert all(c[1] == ("a", "b") for c in drv.calls if c[0] == "read")
+    assert result.names == ("a", time_name, "b")
+    assert sink.names == ("a", time_name, "b")
+    assert [list(s.values.items()) for s in sink.samples] == [
+        [("a", t), (time_name, t), ("b", t + 10)] for t in (0.0, 0.5, 1.0)
+    ]
+
+
+def test_only_time_observed():
+    sink = MemorySink()
+    sim = Simulation(FunctionDriver(lambda t: []), ["time"], stop=1.0, step=0.5)
+    sim.subscribe(sink)
+    sim.run()
+    assert [s.values for s in sink.samples] == [
+        {"time": 0.0},
+        {"time": 0.5},
+        {"time": 1.0},
+    ]
+
+
+def test_time_name_as_domain_axis():
+    # a domain over (time, a): a = 2 t leaves the box [0, 1] x [0, 1] after t = 0.5
+    sim = Simulation(
+        FunctionDriver(lambda t: {"a": 2.0 * t}),
+        ["a", "fmu.time"],
+        stop=1.0,
+        step=0.25,
+    )
+    sim.monitor(rect_domain("window", ("fmu.time", "a"), (0.0, 0.0), (1.0, 1.0)))
+    result = sim.run()
+    assert result.monitored_domains == ("window",)
+    assert [v.time for v in result.violations] == [0.75, 1.0]
+    assert result.violations[0].point == (0.75, 1.5)
+
+
+def test_time_name_csv_column(tmp_path):
+    path = tmp_path / "out.csv"
+    sim = Simulation(FakeDriver(), ["a", "fmu.time"], stop=1.0, step=0.5)
+    sim.subscribe(CsvSink(path))
+    sim.run()
+    rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8"))))
+    assert rows[0] == ["time", "a", "fmu.time"]
+    assert [[float(v) for v in r] for r in rows[1:]] == [
+        [0.0, 0.0, 0.0],
+        [0.5, 0.5, 0.5],
+        [1.0, 1.0, 1.0],
+    ]
+
+
+def test_is_time_name():
+    assert model.is_time_name("time")
+    assert model.is_time_name("fmu.sub.time")
+    assert not model.is_time_name("fmu.timer")
+    assert not model.is_time_name("runtime")
+    assert not model.is_time_name("time.y")
+
+
 def test_sink_lifecycle_order():
     sink = RecordingSink()
     sim = Simulation(FakeDriver(), ["a"], stop=1.0, step=0.5)

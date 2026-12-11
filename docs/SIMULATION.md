@@ -81,6 +81,24 @@ needs no input files and no external processes, which makes it the usual
 `fallback=` for `auto_driver` (section 3) and the backend for tests,
 examples, and demos that do not need a simulator.
 
+### Simulation time as an observed variable
+
+An observed variable named `time`, or with a dotted name ending in `.time`
+(`motor_fmu.time`), denotes the simulation time (`omuq.model.is_time_name`).
+`time` is a reserved word in Modelica, so an FMU exported from Modelica has
+no such variable and a simulator cannot be asked for it. `Simulation`
+therefore leaves these names out of the `names` it passes to
+`driver.initialize` and `driver.read`, and sets their value to the sample's
+time `t` when it builds the `Sample`. Sinks, domain monitors and the web UI
+see them as ordinary observed variables, in declaration order. Consequences:
+
+* a `FunctionDriver` function that returns a sequence returns one value per
+  observed variable that is not a time name;
+* the CSV gets the value as one more column; with the bare name `time` the
+  header has two `time` columns (the row time and the observed variable),
+  so prefer the `<element>.time` form when the CSV goes to another tool;
+* level 3 validation does not look the name up in the model.
+
 ## 2. Stream protocol (`DockerOMSimulatorDriver`)
 
 `DockerOMSimulatorDriver`, and any other out-of-process driver following

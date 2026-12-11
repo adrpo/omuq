@@ -1366,6 +1366,22 @@ def axis_names(domain: Domain | AxesType | None) -> tuple[str, ...]:
     return () if ax is None else tuple(a.name for a in ax.axis)
 
 
+#: Observed-variable name (or last dot-separated part of one) that stands
+#: for the simulation time.
+TIME_NAME = "time"
+
+
+def is_time_name(name: str) -> bool:
+    """Whether an observed-variable name denotes the simulation time.
+
+    ``time`` and any dotted name ending in ``.time`` (for example
+    ``motor_fmu.time``) qualify. ``time`` is a reserved word in Modelica,
+    so a model exported from Modelica has no variable of that name; the
+    run supplies the value itself instead of asking the simulator for it.
+    """
+    return name == TIME_NAME or name.endswith("." + TIME_NAME)
+
+
 def observed_names(activity: Activity) -> tuple[str, ...]:
     """The activity's inline observed-variable names, in document order."""
     ov = getattr(activity, "observed_variables", None)
@@ -1538,6 +1554,7 @@ __all__ = [
     "find_domain",
     "forward_uq",
     "hyper_rectangle",
+    "is_time_name",
     "model_info",
     "modeling_assumptions",
     "observed_names",

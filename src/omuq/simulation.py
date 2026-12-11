@@ -5,7 +5,9 @@ model instantiated in-process, or OMSimulator inside a Docker container (see
 :mod:`omuq.drivers`) - and passes a small driver object, or lets
 :meth:`Simulation.from_package` pick one with :func:`omuq.auto_driver`.
 :class:`Simulation` drives it over a fixed communication-step grid, reads the
-observed variables declared in the omuq activity at every step, and pushes
+observed variables declared in the omuq activity at every step (one named
+``time`` or ``<element>.time`` is the simulation time and is filled in by the
+run, not read from the simulator), and pushes
 each :class:`Sample` to subscribed callables and sinks such as
 :class:`CsvSink`, :class:`PrintSink` and :class:`MemorySink`.
 
@@ -42,6 +44,7 @@ from .model import (
     activity_of,
     axis_names,
     domains_of,
+    is_time_name,
     observed_names,
     shape_of,
 )
@@ -385,6 +388,9 @@ class Simulation:
             raise SimulationError(f"stop time {stop} must lie after start time {start}")
         self._driver = driver
         self._names = names
+        #: What the driver is asked for: the simulation time is not a model
+        #: variable, the run fills it in itself (see ``_emit``).
+        self._driver_names = tuple(n for n in names if not is_time_name(n))
         self._start = float(start)
         self._stop = float(stop)
         self._step = float(step)
@@ -743,7 +749,9 @@ class Simulation:
         i = 0
         t = self._start
         try:
-            self._driver.initialize(self._start, self._stop, self._step, self._names)
+            self._driver.initialize(
+                self._start, self._stop, self._step, self._driver_names
+            )
             for sink in self._sinks:
                 sink.on_start(self._names)
             self._emit(t, events)
@@ -806,13 +814,15 @@ class Simulation:
                 )
 
     def _emit(self, t: float, events: list[DomainViolation]) -> None:
-        raw = list(self._driver.read(self._names))
-        if len(raw) != len(self._names):
+        raw = list(self._driver.read(self._driver_names))
+        if len(raw) != len(self._driver_names):
             raise SimulationError(
                 f"driver returned {len(raw)} value(s) for "
-                f"{len(self._names)} observed variable(s)"
+                f"{len(self._driver_names)} observed variable(s)"
             )
-        values = {n: float(v) for n, v in zip(self._names, raw, strict=False)}
+        read = dict(zip(self._driver_names, raw, strict=False))
+        # Declaration order is kept; a time name takes the sample's time.
+        values = {n: float(read[n]) if n in read else float(t) for n in self._names}
         violations: list[DomainViolation] = []
         for monitor in self._monitors:
             violation = monitor.observe(t, values)

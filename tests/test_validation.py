@@ -90,6 +90,14 @@ def test_l3_undeclared_component_variable_is_warning(pkg):
     assert report.ok  # warnings only
 
 
+@pytest.mark.parametrize("name", ["time", "battery.time"])
+def test_l3_observed_simulation_time_is_not_looked_up(pkg, name):
+    study = make_study("Time", param="battery.R0", observed=("battery.V", name))
+    pkg.uq.attach(study, SsdRootAnchor())
+    report = pkg.uq.validate()
+    assert report.ok and not report.warnings, str(report)
+
+
 def test_l3_bad_path_is_error(pkg):
     study = make_study("Bad", param="nosuch.R0", observed=("battery.V",))
     pkg.uq.attach(study, SsdRootAnchor())

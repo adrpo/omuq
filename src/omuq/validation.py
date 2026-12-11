@@ -33,6 +33,7 @@ from .errors import LinkError, PackageError
 from .model import (
     ObservedVariableType,
     UncertainParameterType,
+    is_time_name,
 )
 
 # ---------------------------------------------------------------------------
@@ -374,6 +375,8 @@ def _level3(pkg, studies, report: ValidationReport) -> None:
         else:  # pragma: no cover - defensive
             continue
         for kind, name in names:
+            if kind == "observed-variable" and is_time_name(name):
+                continue  # the simulation time, not a variable of the model
             verdict = host.resolve_variable(scope, name)
             if verdict == "bad":
                 report.add(
